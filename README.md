@@ -117,7 +117,7 @@ python3 src/content_guard.py \
 |---|---|---|---|
 | `required_terms` | 非空字符串数组 | `[]` | 每份文档必须包含的词语 |
 | `forbidden_terms` | 非空字符串数组 | `[]` | 命中后产生内置 error finding |
-| `case_sensitive` | boolean | `true` | 控制词语与 regex 的大小写匹配 |
+| `case_sensitive` | boolean | `true` | 控制词语与 regex 的大小写匹配。忽略大小写时，同篇文稿的词语规则共用索引，报告仍标注原文行列 |
 | `rules` | 规则对象数组 | `[]` | 具有稳定 ID 和严重级别的扩展规则 |
 
 自定义规则必须包含 `id`、`type`、`severity`、`message`，并按类型提供 `term` 或 `pattern`。规则 ID 必须唯一，不能冒用 `content.unresolved_check`、`content.required_term` 或 `content.forbidden_term`。
@@ -264,7 +264,7 @@ Repeat `--scan` to combine files and directories. In single-file mode, pass `--d
 |---|---|---|---|
 | `required_terms` | array of non-empty strings | `[]` | Terms every document must contain |
 | `forbidden_terms` | array of non-empty strings | `[]` | Terms that produce a built-in error finding |
-| `case_sensitive` | boolean | `true` | Controls case matching for terms and regex rules |
+| `case_sensitive` | boolean | `true` | Controls case matching for terms and regex rules. Case-insensitive terms share one index per document and retain original line and column positions. |
 | `rules` | array of rule objects | `[]` | Extension rules with stable IDs and severity |
 
 Each custom rule requires `id`, `type`, `severity`, and `message`, plus `term` or `pattern` for its type. IDs must be unique and cannot reuse `content.unresolved_check`, `content.required_term`, or `content.forbidden_term`.

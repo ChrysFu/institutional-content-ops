@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.content_scan import scan_paths, to_sarif
+from src.content_scan import scan_content, scan_paths, to_sarif
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CONTENT_GUARD = REPOSITORY_ROOT / "src" / "content_guard.py"
@@ -145,6 +145,20 @@ class ContentScanTests(unittest.TestCase):
             )
 
         self.assertEqual(result["documents"][0]["findings"][0]["location"]["column"], 2)
+
+    def test_multiple_terms_keep_original_positions_across_documents(self) -> None:
+        policy = {
+            "case_sensitive": False,
+            "required_terms": ["STRASSE"],
+            "forbidden_terms": ["end", "ss"],
+        }
+        findings = scan_content("Straße\nßEnd", policy)
+        self.assertEqual([item["location"] for item in findings], [
+            {"line": 2, "column": 2},
+            {"line": 1, "column": 5},
+        ])
+        other = scan_content("End Straße", policy)
+        self.assertEqual(other[0]["location"], {"line": 1, "column": 1})
 
     def test_sarif_report_uses_rule_ids_levels_and_locations(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

@@ -184,17 +184,14 @@ def _report_path(path: Path, scan_root: Path) -> str:
     return path.relative_to(scan_root).as_posix()
 
 
-def _find_offset(content: str, value: str, case_sensitive: bool) -> int:
-    if case_sensitive:
-        return content.find(value)
+def _fold_with_offsets(content: str) -> tuple[str, list[int]]:
     folded_content: list[str] = []
     original_offsets: list[int] = []
     for original_offset, character in enumerate(content):
         folded_character = character.casefold()
         folded_content.append(folded_character)
         original_offsets.extend([original_offset] * len(folded_character))
-    folded_offset = "".join(folded_content).find(value.casefold())
-    return original_offsets[folded_offset] if folded_offset >= 0 else -1
+    return "".join(folded_content), original_offsets
 
 
 def _finding(
@@ -221,6 +218,19 @@ def _evaluate_document(content: str, policy: Mapping[str, object]) -> list[dict[
     findings: list[dict[str, object]] = []
     case_sensitive = bool(policy["case_sensitive"])
 
+    # Scope the index to this document and skip it for regex-only policies.
+    folded: tuple[str, list[int]] | None = None
+
+    def find_term(value: str) -> int:
+        nonlocal folded
+        if case_sensitive:
+            return content.find(value)
+        if folded is None:
+            folded = _fold_with_offsets(content)
+        text, offsets = folded
+        index = text.find(value.casefold())
+        return offsets[index] if index >= 0 else -1
+
     for match in CHECK_PATTERN.finditer(content):
         findings.append(
             _finding(
@@ -234,7 +244,7 @@ def _evaluate_document(content: str, policy: Mapping[str, object]) -> list[dict[
 
     for term in policy["required_terms"]:
         assert isinstance(term, str)
-        if _find_offset(content, term, case_sensitive) < 0:
+        if find_term(term) < 0:
             findings.append(
                 _finding(
                     "content.required_term",
@@ -246,7 +256,7 @@ def _evaluate_document(content: str, policy: Mapping[str, object]) -> list[dict[
 
     for term in policy["forbidden_terms"]:
         assert isinstance(term, str)
-        offset = _find_offset(content, term, case_sensitive)
+        offset = find_term(term)
         if offset >= 0:
             findings.append(
                 _finding(
@@ -262,11 +272,11 @@ def _evaluate_document(content: str, policy: Mapping[str, object]) -> list[dict[
         assert isinstance(rule, dict)
         rule_type = rule["type"]
         if rule_type == "required_term":
-            offset = _find_offset(content, rule["term"], case_sensitive)
+            offset = find_term(rule["term"])
             if offset < 0:
                 findings.append(_finding(rule["id"], rule["severity"], rule["message"]))
         elif rule_type == "forbidden_term":
-            offset = _find_offset(content, rule["term"], case_sensitive)
+            offset = find_term(rule["term"])
             if offset >= 0:
                 findings.append(
                     _finding(
